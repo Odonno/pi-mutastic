@@ -1,0 +1,7 @@
+pi-mutastic
+Copyright 2026 Odonno
+
+This package is adapted from the mutastic coding-agent plugins of tasticlabs
+(https://github.com/tasticlabs/plugins): extensions/index.ts follows opencode/mutastic.js,
+and skills/mutastic and skills/mutastic-backlog follow its skills/mutastic and skills/backlog.
+That work is licensed under the Apache License, Version 2.0, and so is this.

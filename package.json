@@ -1,0 +1,47 @@
+{
+  "name": "pi-mutastic",
+  "version": "0.1.0",
+  "description": "Mutation testing with mutastic for Pi: a gate that holds 'done' until the tests catch what the change does, the mutastic skill, and /mutastic-backlog.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "author": {
+    "name": "Odonno",
+    "url": "https://github.com/Odonno"
+  },
+  "homepage": "https://github.com/Odonno/pi-mutastic#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Odonno/pi-mutastic.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Odonno/pi-mutastic/issues"
+  },
+  "keywords": [
+    "pi",
+    "pi-package",
+    "pi-extension",
+    "mutastic",
+    "mutation-testing",
+    "testing"
+  ],
+  "files": [
+    "extensions/",
+    "skills/",
+    "README.md",
+    "LICENSE",
+    "NOTICE",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "test": "node --test \"test/*.test.ts\"",
+    "check": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-coding-agent": "^1.12.0",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2"
+  }
+}
