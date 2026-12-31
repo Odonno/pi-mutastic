@@ -1,5 +1,11 @@
 # pi-mutastic
 
+[![npm](https://img.shields.io/npm/v/pi-mutastic)](https://www.npmjs.com/package/pi-mutastic)
+[![CI](https://github.com/Odonno/pi-mutastic/actions/workflows/ci.yml/badge.svg)](https://github.com/Odonno/pi-mutastic/actions/workflows/ci.yml)
+[![license](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+[![Pi](https://img.shields.io/badge/Pi-extension-blue)](https://pi.dev)
+[![mutastic](https://img.shields.io/badge/mutastic-%E2%89%A51.0.0-blue)](https://mutastic.io)
+
 [mutastic](https://mutastic.io) for [Pi](https://pi.dev): mutation testing, checked while the agent is
 still in the code. mutastic plants small bugs (mutants) in the lines a task changed and runs the tests
 against each; a mutant the tests miss is behaviour no test checks. This package brings it to Pi:
@@ -21,39 +27,45 @@ against each; a mutant the tests miss is behaviour no test checks. This package 
 Adapted from the [Claude Code and opencode plugins](https://github.com/tasticlabs/plugins) of
 tasticlabs; see [License](#license).
 
-## What you need
-
-- **Pi**, with the package installed (below).
-- **mutastic** 1.0.0 or later, with `mutastic gate` (1.5.4 is what this was tested against):
-  `curl -fsSL https://mutastic.io/install.sh | sh`, or however you manage tools. The extension runs
-  the `mutastic` on Pi's PATH, or the one `$MUTASTIC` names.
-- **A project in git** that mutastic reads, in a language one of its editions covers (Java, Kotlin,
-  Rust, Swift) with its build tool installed. mutastic decides which projects it reads, so the
-  package stays out of the way everywhere else.
+- [Install](#install)
+- [How the gate works](#how-the-gate-works)
+- [Reviewing proposals](#reviewing-proposals)
+- [The backlog](#the-backlog)
+- [Configuration](#configuration)
+- [Troubleshooting](#troubleshooting)
+- [Development](#development)
+- [License](#license)
 
 ## Install
 
-Install the package from npm, for every project:
+1. **mutastic** 1.0.0 or later, with `mutastic gate` (1.5.4 is what this was tested against):
+   `curl -fsSL https://mutastic.io/install.sh | sh`, or however you manage tools. The extension
+   runs the `mutastic` on Pi's PATH, or the one `$MUTASTIC` names.
+2. **The package**, from npm, for every project:
 
-```sh
-pi install npm:pi-mutastic
-```
+   ```sh
+   pi install npm:pi-mutastic
+   ```
 
-or for one project only (`--local` writes to the project's `.pi/settings.json`):
+   or for one project only (`--local` writes to the project's `.pi/settings.json`):
 
-```sh
-pi install --local npm:pi-mutastic
-```
+   ```sh
+   pi install --local npm:pi-mutastic
+   ```
 
-To try it once, without adding it to any settings:
+   To try it once, without adding it to any settings:
 
-```sh
-pi -e npm:pi-mutastic
-```
+   ```sh
+   pi -e npm:pi-mutastic
+   ```
 
-From a checkout instead of npm: `pi install ./pi-mutastic`, or `pi -e ./pi-mutastic/extensions/index.ts`
-(which loads the extension but not the skills). `pi remove npm:pi-mutastic` takes it away again, and
-`pi update --extensions` brings in a newer version. Restart Pi after installing.
+   From a checkout instead of npm: `pi install ./pi-mutastic`, or
+   `pi -e ./pi-mutastic/extensions/index.ts` (which loads the extension but not the skills).
+   `pi remove npm:pi-mutastic` takes it away again, and `pi update --extensions` brings in a newer
+   version. Restart Pi after installing.
+3. **A project in git** that mutastic reads, in a language one of its editions covers (Java, Kotlin,
+   Rust, Swift) with its build tool installed. mutastic decides which projects it reads, so the
+   package stays out of the way everywhere else.
 
 There's nothing to allow: Pi has no per-command permission list, and the extension only runs `git`
 and `mutastic`.
@@ -155,12 +167,10 @@ same instructions are available as a skill, `/skill:mutastic-backlog 10`.
 
 ```sh
 git clone https://github.com/Odonno/pi-mutastic && cd pi-mutastic
-npm install                 # yaml, and the types for the check
-pi -e .                     # the package, in a project mutastic reads
-npm run check               # tsc --noEmit
-npm test                    # the gate's logic, with mutastic's own answers as fixtures
-MUTASTIC=~/.local/share/mise/installs/cargo-cargo-mutastic/1.5.4/bin/mutastic npm test
-                            # also the real gate, on a throwaway Cargo crate (needs cargo and git)
+npm install 
+pi -e .
+npm run check
+npm test
 ```
 
 `extensions/index.ts` is the whole extension; `gate open` on a prompt, `gate check` on settle, the
