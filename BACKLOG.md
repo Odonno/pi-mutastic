@@ -23,9 +23,12 @@ three would change how the gate feels the most.
 
 ## Seeing the gate
 
-- **Live progress.** `MUTASTIC_PROGRESS=line` and `MUTASTIC_HEARTBEAT` make `gate check` print a line
-  every few seconds; parsed from stderr into `ctx.ui.setStatus`/`setWidget`, the footer could show
-  "mutants 12/40, caught 9" while the check runs, instead of one static line.
+- **Live counts, once mutastic prints them.** `gate check` prints nothing to stderr in 1.5.4, whatever
+  `MUTASTIC_PROGRESS` (auto, bar, counter or none; there's no `line`), `MUTASTIC_HEARTBEAT` or
+  `MUTASTIC_AGENT` say, so there are no counts to parse and the footer counts the seconds instead. Only
+  `mutastic run --since` prints a line per heartbeat (`mutants   [4/5] 66% · ✓ 0 caught · ✗ 2 missed`),
+  and running it beside the gate's own check would double the wait for numbers that aren't the verdict.
+  When a mutastic prints progress for `gate check`, parse it into `ctx.ui.setStatus`.
 - **Cards rendered as cards.** A `tool_result` handler (or `registerToolRenderer`) for bash calls to
   `mutastic run|next|explain --format=agent`: the mutant id, file:line, suggested test and `done
   when` as a themed Pi tool result, collapsed by default, with the text the model needs unchanged.

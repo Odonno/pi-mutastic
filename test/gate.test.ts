@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { classifyOpen, isNotOurs, parseCheck, plainlyABuild, run } from "../extensions/index.ts";
+import { classifyOpen, elapsed, isNotOurs, parseCheck, plainlyABuild, run } from "../extensions/index.ts";
 
 // What mutastic 1.5.4 printed when asked by hand, with --hook=claude.
 const OPEN_NOTE =
@@ -32,6 +32,13 @@ test("gate check: the hook's answers", () => {
     kind: "failed",
     text: "mutastic: error: unexpected argument '--hook'",
   });
+});
+
+test("elapsed: the footer's clock while a check runs", () => {
+  assert.equal(elapsed(0), "0s");
+  assert.equal(elapsed(12_345), "12s");
+  assert.equal(elapsed(65_000), "1m 05s");
+  assert.equal(elapsed(600_000), "10m 00s");
 });
 
 test("run: how a command exited and what it printed; plainlyABuild", async () => {

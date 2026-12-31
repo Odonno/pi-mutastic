@@ -83,6 +83,12 @@ export function plainlyABuild(dir: string): boolean {
   }
 }
 
+/** How long a check has run, for the footer: 12s, then 1m 05s. */
+export const elapsed = (ms: number) => {
+  const s = Math.floor(ms / 1000);
+  return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s`;
+};
+
 /** The mutastic skill's text, from the copy packed with the package. */
 function readSkill(): string {
   const file = join(dirname(fileURLToPath(import.meta.url)), "..", "skills", "mutastic", "SKILL.md");
@@ -139,8 +145,13 @@ export default function (pi: ExtensionAPI) {
     checking?.abort();
     const controller = new AbortController();
     checking = controller;
-    ctx.ui.setStatus("mutastic", "gate: checking the lines you changed…");
+    // gate check prints no progress (see BACKLOG.md), so the footer counts the seconds instead.
+    const started = Date.now();
+    const line = () => `gate: checking the lines you changed… ${elapsed(Date.now() - started)}`;
+    ctx.ui.setStatus("mutastic", line());
+    const tick = setInterval(() => ctx.ui.setStatus("mutastic", line()), 1000);
     const checked = await gate("check", ctx, controller.signal);
+    clearInterval(tick);
     checking = undefined;
     ctx.ui.setStatus("mutastic", undefined);
     if (controller.signal.aborted) return;
