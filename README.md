@@ -15,6 +15,8 @@ against each; a mutant the tests miss is behaviour no test checks. This package 
   the one `mutastic next` says is most worth a test, writes the test, proves it, and asks for the
   next, until a budget you give it runs out (`/mutastic-backlog 10` for ten items,
   `/mutastic-backlog 30m` for half an hour). It changes tests only.
+- **`/mutastic-review`** decides the ignore proposals the agent left in `.mutastic/proposals.yaml`: a list
+  with each mutant's change beside the agent's reason, `y` to accept one and `n` to withdraw it.
 
 Adapted from the [Claude Code and opencode plugins](https://github.com/tasticlabs/plugins) of
 tasticlabs; see [License](#license).
@@ -86,6 +88,27 @@ mutastic ignore --remove m90db0c4e     # or withdraw it
 
 Commit the proposals with the change, and a pull request's reviewer decides them.
 
+## Reviewing proposals
+
+```
+/mutastic-review
+```
+
+lists what's waiting in `.mutastic/proposals.yaml`, each mutant's change beside the agent's reason:
+
+```
+ Ignore proposals · 2 waiting
+› m5cd2f1c6  unreachable    clamp, line 6   `v < lo` is always true
+     code     if v < lo {
+     reason   Differs only when v is 100. That can't happen because prices end in 9.
+  me735c17b  accepted-risk  clamp, line 6   `v < lo` is always false
+ ↑↓ move · y accept · n withdraw · esc close
+```
+
+`y` accepts the one under the cursor (`mutastic ignore --accept`) and `n` withdraws it, so it needs a test
+(`--remove`). Neither runs the tests, and the screen says how to undo each. When the agent stops with
+proposals waiting, a notification says so. It takes the terminal: over RPC, the command names the commands.
+
 ## The backlog
 
 ```
@@ -132,7 +155,7 @@ same instructions are available as a skill, `/skill:mutastic-backlog 10`.
 
 ```sh
 git clone https://github.com/Odonno/pi-mutastic && cd pi-mutastic
-npm install                 # types only, for the check
+npm install                 # yaml, and the types for the check
 pi -e .                     # the package, in a project mutastic reads
 npm run check               # tsc --noEmit
 npm test                    # the gate's logic, with mutastic's own answers as fixtures
@@ -141,7 +164,7 @@ MUTASTIC=~/.local/share/mise/installs/cargo-cargo-mutastic/1.5.4/bin/mutastic np
 ```
 
 `extensions/index.ts` is the whole extension; `gate open` on a prompt, `gate check` on settle, the
-system-prompt section, and `/mutastic-backlog`. `skills/` holds the two skills Pi discovers. Nothing
+system-prompt section, and `/mutastic-backlog` and `/mutastic-review`. `skills/` holds the two skills Pi discovers. Nothing
 is built: Pi loads TypeScript itself.
 
 ## License

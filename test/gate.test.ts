@@ -3,7 +3,16 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { classifyOpen, elapsed, isNotOurs, parseCheck, plainlyABuild, run } from "../extensions/index.ts";
+import {
+  classifyOpen,
+  elapsed,
+  isNotOurs,
+  parseCheck,
+  plainlyABuild,
+  proposals,
+  run,
+  windowFrom,
+} from "../extensions/index.ts";
 
 // What mutastic 1.5.4 printed when asked by hand, with --hook=claude.
 const OPEN_NOTE =
@@ -54,6 +63,64 @@ test("run: how a command exited and what it printed; plainlyABuild", async () =>
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+
+test("proposals: what mutastic wrote, and none with no file or none left; windowFrom", () => {
+  const dir = mkdtempSync(join(tmpdir(), "pi-mutastic-"));
+  const file = join(dir, "proposals.yaml");
+  try {
+    assert.deepEqual(proposals(file), []);
+    // What mutastic 1.5.4 wrote for two proposals: single-quoted, '' for a quote, a tab kept as is.
+    writeFileSync(file, PROPOSALS);
+    assert.deepEqual(proposals(file), [
+      {
+        id: "mb9ff1d96",
+        at: "add, line 2",
+        change: "returns `0` instead",
+        code: "a + b",
+        reason: 'has "double" quotes, a: colon, a backslash \\\\ and a tab\there',
+        kind: "accepted-risk",
+      },
+      {
+        id: "m252cab97",
+        at: "add, line 2",
+        change: "`+` becomes `-`",
+        code: "a + b",
+        reason: "lifetimes 'a and ''b'' and unicode ‑ é and → arrow",
+        kind: "deprecated",
+      },
+    ]);
+    writeFileSync(file, "proposals:\n");
+    assert.deepEqual(proposals(file), []);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  // The window stays put, except to keep the chosen one in view: eight at most.
+  assert.equal(windowFrom(0, 0, 3), 0);
+  assert.equal(windowFrom(0, 9, 30), 2);
+  assert.equal(windowFrom(2, 10, 30), 3);
+  assert.equal(windowFrom(2, 1, 30), 1);
+  assert.equal(windowFrom(10, 3, 30), 3);
+});
+
+// What mutastic 1.5.4 wrote to .mutastic/proposals.yaml for two proposals.
+const PROPOSALS = [
+  "# Ignores proposed and waiting for a person, written by `mutastic ignore --propose`: until",
+  "# one is accepted (`mutastic ignore --accept ID`), its mutant still counts as missed.",
+  "proposals:",
+  "  - id: mb9ff1d96",
+  "    at: 'add, line 2'",
+  "    change: 'returns `0` instead'",
+  "    code: 'a + b'",
+  "    reason: 'has \"double\" quotes, a: colon, a backslash \\\\ and a tab\there'",
+  "    kind: accepted-risk",
+  "  - id: m252cab97",
+  "    at: 'add, line 2'",
+  "    change: '`+` becomes `-`'",
+  "    code: 'a + b'",
+  "    reason: 'lifetimes ''a and ''''b'''' and unicode ‑ é and → arrow'",
+  "    kind: deprecated",
+].join("\n");
 
 const LIB = `pub fn add(a: i32, b: i32) -> i32 {
     a + b

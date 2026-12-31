@@ -81,5 +81,13 @@ three would change how the gate feels the most.
   agent explains it.
 - **`user_bash`**: when the person runs `!mutastic verify m123` themselves, notify the result rather
   than leave it in the scrollback.
-- **Ignore proposals in a review list**: `ctx.ui.custom()` over `.mutastic/proposals.yaml` with the
-  mutant's card beside each reason, and Enter to `--accept` or `--remove`.
+- **Decide them all at once.** `/mutastic-review` takes one `y` or `n` at a time, so each undo stays on
+  screen. `A` and `N` would accept or withdraw the whole list, behind a `ctx.ui.confirm`: a list accepted
+  unseen is a review nobody made.
+- **`e` to explain a proposal.** The screen shows the change and the code line that `.mutastic/proposals.yaml`
+  already holds. `e` would run `mutastic explain <id>` for the chosen one: the diff, the operator's notes and
+  which tests reach it. That builds and runs the mutant's tests, so it takes a build's worth of time: count
+  the seconds in the footer, as `gate check` does.
+- **Say when rows are hidden.** The screen shows eight proposals, and when there are more the title says
+  `3–10 on screen`. A dim `↑ 2 more` above and `↓ 5 more` below would say it without the arithmetic; each
+  takes a line from the eight's room.

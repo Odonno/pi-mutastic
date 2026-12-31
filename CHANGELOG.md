@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `/mutastic-review`: the ignore proposals waiting in `.mutastic/proposals.yaml` as a list, `y` to accept
+  one and `n` to withdraw it, and a notification when the agent stops with some waiting.
 - While `gate check` runs, the footer counts the seconds (`gate: checking the lines you changed… 12s`)
   instead of showing one static line.
 

@@ -10,7 +10,9 @@ import { randomUUID } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ExtensionContext, Theme } from "@earendil-works/pi-coding-agent";
+import { matchesKey, truncateToWidth, wrapTextWithAnsi } from "@earendil-works/pi-tui";
+import { parse } from "yaml";
 
 // Where a missing mutastic is worth a word: a project it plainly reads. Elsewhere, nothing.
 const BUILDS = ["pom.xml", "build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts", "Cargo.toml", "Package.swift"];
@@ -88,6 +90,134 @@ export const elapsed = (ms: number) => {
   const s = Math.floor(ms / 1000);
   return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s`;
 };
+
+export type Proposal = { id: string; at: string; change: string; code: string; reason: string; kind: string };
+
+/** The ignore proposals waiting for a person in `.mutastic/proposals.yaml`; none when there's no file or none left. */
+export function proposals(file: string): Proposal[] {
+  let text: string;
+  try {
+    text = readFileSync(file, "utf8");
+  } catch {
+    return [];
+  }
+  const list: unknown = parse(text)?.proposals;
+  return Array.isArray(list) ? list.filter((proposal) => typeof proposal?.id === "string") : [];
+}
+
+/** "2 ignore proposals waiting", with the plural right. */
+const waitingWord = (count: number) => `${count} ignore proposal${count === 1 ? "" : "s"} waiting`;
+
+/** How many proposals the review screen shows at once: Pi's own selector shows ten, and one of ours expands. */
+const WINDOW = 8;
+
+/** The first of them to show: the window stays where it was, except to keep the chosen one in view. */
+export function windowFrom(first: number, chosen: number, count: number): number {
+  const start = Math.max(0, Math.min(first, count - WINDOW));
+  return chosen < start ? chosen : chosen >= start + WINDOW ? chosen - WINDOW + 1 : start;
+}
+
+/** The review screen: a line per proposal, the chosen one's code and reason under it. `y` accepts the chosen one
+ *  and `n` withdraws it, each saying how to undo it, until none is left or Esc. Returns how many of each. */
+async function review(ctx: ExtensionContext, mutastic: string, initial: Proposal[]): Promise<{ accepted: number; withdrawn: number }> {
+  const counts = { accepted: 0, withdrawn: 0 };
+  await ctx.ui.custom<void>(
+    (tui, theme, keybindings, done) => {
+      let rows = initial;
+      let chosen = 0;
+      let first = 0;
+      let busy = false;
+      /** What mutastic last said of a decision, and whether it refused. */
+      let said: { lines: string[]; refused: boolean } | undefined;
+      let cachedWidth: number | undefined;
+      let cachedLines: string[] | undefined;
+      const invalidate = () => {
+        cachedWidth = undefined;
+        cachedLines = undefined;
+      };
+
+      const decide = async (action: "accept" | "remove") => {
+        const proposal = rows[chosen];
+        busy = true;
+        const answer = await run(mutastic, ["ignore", `--${action}`, proposal.id, ctx.cwd], { cwd: ctx.cwd });
+        busy = false;
+        // Its prose, not the JSON event it prints beside an error: what became of the mutant, and how to undo it.
+        const prose = (answer.err || answer.out)
+          .split("\n")
+          .map((line) => line.trim().replace(/^mutastic: /, ""))
+          .filter((line) => line && !line.startsWith("{"));
+        if (answer.code === 0) {
+          rows = rows.filter((other) => other !== proposal);
+          if (action === "accept") counts.accepted++;
+          else counts.withdrawn++;
+          said = { lines: prose.filter((line, i) => i === 0 || line.startsWith("to undo")), refused: false };
+          if (!rows.length) return done();
+        } else {
+          // Refused, as when the agent withdrew it since: mutastic's word on it, and the file as it is now.
+          rows = proposals(join(ctx.cwd, ".mutastic", "proposals.yaml"));
+          said = { lines: prose, refused: true };
+        }
+        chosen = Math.min(chosen, Math.max(0, rows.length - 1));
+        invalidate();
+        tui.requestRender();
+      };
+
+      // A tab's width is the terminal's to decide, so none goes to the screen.
+      const flat = (text: string) => text.replace(/\t/g, "  ");
+
+      const render = (width: number) => {
+        if (cachedLines && cachedWidth === width) return cachedLines;
+        cachedWidth = width;
+        const start = windowFrom(first, chosen, rows.length);
+        first = start;
+        const shown = Math.min(WINDOW, rows.length - start);
+        const blocks = rows.flatMap((p, i) => {
+          if (i < start || i >= start + WINDOW) return [];
+          const head = `${i === chosen ? "› " : "  "}${p.id}  ${p.kind}  ${p.at}  ${flat(p.change)}`;
+          if (i !== chosen) return [head];
+          return [
+            theme.fg("accent", head),
+            `     code     ${flat(p.code)}`,
+            ...wrapTextWithAnsi(flat(p.reason), Math.max(1, width - 14)).map((line, n) => `     ${n ? "        " : "reason   "}${line}`),
+          ];
+        });
+        const verdict = said;
+        const notes = verdict
+          ? verdict.lines.flatMap((line) => wrapTextWithAnsi(line, width).map((l) => theme.fg(verdict.refused ? "warning" : "muted", l)))
+          : [];
+        cachedLines = [
+          theme.fg(
+            "accent",
+            theme.bold(` Ignore proposals · ${rows.length} waiting${shown < rows.length ? ` · ${start + 1}–${start + shown} on screen` : ""}`),
+          ),
+          ...blocks,
+          theme.fg("dim", " ↑↓ move · y accept · n withdraw · esc close"),
+          ...notes,
+        ].map((line) => truncateToWidth(line, width));
+        return cachedLines;
+      };
+
+      return {
+        render,
+        handleInput(data: string) {
+          if (matchesKey(data, "escape") || matchesKey(data, "ctrl+c")) return done();
+          if (busy || !rows.length) return;
+          const letter = (key: "y" | "n") => matchesKey(data, key) || matchesKey(data, `shift+${key}`);
+          if (keybindings.matches(data, "tui.select.up")) chosen = (chosen - 1 + rows.length) % rows.length;
+          else if (keybindings.matches(data, "tui.select.down")) chosen = (chosen + 1) % rows.length;
+          else if (letter("y")) return void decide("accept");
+          else if (letter("n")) return void decide("remove");
+          else return;
+          invalidate();
+          tui.requestRender();
+        },
+        invalidate,
+      };
+    },
+    { blocked: { kind: "question", message: "Decide the ignore proposals" } },
+  );
+  return counts;
+}
 
 /** The mutastic skill's text, from the copy packed with the package. */
 function readSkill(): string {
@@ -171,6 +301,12 @@ export default function (pi: ExtensionAPI) {
     }
   });
 
+  // A proposal doesn't hold the gate, so when the agent stops with some waiting, say where to decide them.
+  pi.on("agent_settled", (event, ctx) => {
+    const waiting = proposals(join(ctx.cwd, ".mutastic", "proposals.yaml")).length;
+    if (ctx.hasUI && !event.aborted && waiting) ctx.ui.notify(`${waitingWord(waiting)} for you: /mutastic-review`, "info");
+  });
+
   // /mutastic-backlog 10 | 30m [:module]: the backlog skill, with the budget as its arguments.
   pi.registerCommand("mutastic-backlog", {
     description: "Work through the project's missed mutants one mutastic next at a time, tests only, until the budget runs out",
@@ -180,6 +316,25 @@ export default function (pi: ExtensionAPI) {
         return;
       }
       pi.sendUserMessage(`/skill:mutastic-backlog ${args}`.trim(), { expandPromptTemplates: true });
+    },
+  });
+
+  // /mutastic-review: the proposals in .mutastic/proposals.yaml, a y or an n for each. The agent proposes
+  // ignores and never decides them; this is where the person does.
+  pi.registerCommand("mutastic-review", {
+    description: "Decide the ignore proposals waiting in .mutastic/proposals.yaml: y accepts one, n withdraws it",
+    handler: async (_args, ctx) => {
+      const waiting = proposals(join(ctx.cwd, ".mutastic", "proposals.yaml"));
+      if (!waiting.length) ctx.ui.notify("No ignore proposals waiting.", "info");
+      else if (ctx.mode !== "tui") {
+        ctx.ui.notify(
+          `${waitingWord(waiting.length)}: ${waiting.map((proposal) => proposal.id).join(", ")}. Decide each with mutastic ignore --accept <id>, or --remove <id> to say it needs a test.`,
+          "info",
+        );
+      } else {
+        const { accepted, withdrawn } = await review(ctx, mutastic, waiting);
+        if (accepted + withdrawn) ctx.ui.notify(`${accepted} accepted, ${withdrawn} withdrawn`, "info");
+      }
     },
   });
 }
