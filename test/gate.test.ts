@@ -11,6 +11,7 @@ import {
   plainlyABuild,
   proposals,
   run,
+  verdict,
   windowFrom,
 } from "../extensions/index.ts";
 
@@ -41,6 +42,20 @@ test("gate check: the hook's answers", () => {
     kind: "failed",
     text: "mutastic: error: unexpected argument '--hook'",
   });
+});
+
+test("verdict: the footer's mark and the transcript's line, for each way a check ends", () => {
+  const couldnCheck = (code: number) =>
+    `mutastic couldn't check the gate here (exit ${code}), so nothing was checked. Run mutastic gate check to see why.`;
+  const failed = verdict(1, parseCheck("mutastic: error: unexpected argument '--hook'"));
+  assert.deepEqual(failed, { footer: `⚠ ${couldnCheck(1)}`, said: { text: couldnCheck(1), type: "warning" } });
+  // A non-zero exit is the same word, whatever it printed.
+  assert.deepEqual(verdict(3, { kind: "none" }), { footer: `⚠ ${couldnCheck(3)}`, said: { text: couldnCheck(3), type: "warning" } });
+  assert.deepEqual(verdict(0, { kind: "block", text: BLOCKED }), { footer: `✗ ${BLOCKED}`, cards: BLOCKED });
+  assert.deepEqual(verdict(0, { kind: "passed", text: PASSED }), { footer: `✓ ${PASSED}`, said: { text: PASSED, type: "info" } });
+  assert.deepEqual(verdict(0, { kind: "notice", text: OVER_TO_YOU }), { footer: `⚠ ${OVER_TO_YOU}`, said: { text: OVER_TO_YOU, type: "warning" } });
+  // Silence once left the person unsure a check had passed, so nothing open is said too.
+  assert.deepEqual(verdict(0, { kind: "none" }), { footer: "– mutastic gate: nothing open" });
 });
 
 test("elapsed: the footer's clock while a check runs", () => {

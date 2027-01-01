@@ -77,6 +77,29 @@ export function parseCheck(out: string): Check {
   return { kind: "failed", text: out };
 }
 
+/** What a settled check tells the person: the footer keeps `footer` until the next prompt, `said` goes into the
+ *  transcript (on one line with the proposals' count), and `cards` go back to the agent as the next prompt. */
+export type Verdict = { footer: string; said?: { text: string; type: "info" | "warning" }; cards?: string };
+
+/** A mark for the footer, then mutastic's own sentence. Nothing open is said too: a silent end is what left
+ *  the person unsure whether a check had passed. */
+export function verdict(code: number, answer: Check): Verdict {
+  if (code !== 0 || answer.kind === "failed") {
+    const text = `mutastic couldn't check the gate here (exit ${code}), so nothing was checked. Run mutastic gate check to see why.`;
+    return { footer: `⚠ ${text}`, said: { text, type: "warning" } };
+  }
+  switch (answer.kind) {
+    case "block":
+      return { footer: `✗ ${answer.text}`, cards: answer.text };
+    case "notice":
+      return { footer: `⚠ ${answer.text}`, said: { text: answer.text, type: "warning" } };
+    case "passed":
+      return { footer: `✓ ${answer.text}`, said: { text: answer.text, type: "info" } };
+    default:
+      return { footer: "– mutastic gate: nothing open" };
+  }
+}
+
 export function plainlyABuild(dir: string): boolean {
   try {
     return readdirSync(dir).some((name) => BUILDS.includes(name) || XCODE.test(name));
@@ -233,6 +256,8 @@ export default function (pi: ExtensionAPI) {
   let gateNote: string | undefined;
   let skill = "";
   let checking: AbortController | undefined;
+  /** The last check's word for the transcript, until the proposals handler has said it. */
+  let told: Verdict["said"] | undefined;
 
   const gate = (action: "open" | "check", ctx: ExtensionContext, signal?: AbortSignal) =>
     run(mutastic, ["gate", action, ctx.cwd, "--hook=claude"], {
@@ -247,6 +272,8 @@ export default function (pi: ExtensionAPI) {
   // ignores made since the agent stopped. Our own prompts (the cards, /mutastic-backlog) don't.
   pi.on("input", async (event, ctx) => {
     if (!ctx.hasUI || event.source === "extension") return;
+    // The next prompt: the last check's verdict has been read. (The cards sent back aren't a prompt.)
+    ctx.ui.setStatus("mutastic", undefined);
     const head = await run("git", ["rev-parse", "--verify", "-q", "HEAD"], { cwd: ctx.cwd });
     if (head.code !== 0) return;
     const opened = classifyOpen(await gate("open", ctx));
@@ -283,28 +310,31 @@ export default function (pi: ExtensionAPI) {
     const checked = await gate("check", ctx, controller.signal);
     clearInterval(tick);
     checking = undefined;
-    ctx.ui.setStatus("mutastic", undefined);
-    if (controller.signal.aborted) return;
-    const answer = parseCheck(checked.out);
-    if (checked.code !== 0 || answer.kind === "failed") {
-      ctx.ui.notify(
-        `mutastic couldn't check the gate here (exit ${checked.code}), so nothing was checked. Run mutastic gate check to see why.`,
-        "warning",
-      );
-    } else if (answer.kind === "block") {
+    if (controller.signal.aborted) {
+      ctx.ui.setStatus("mutastic", undefined);
+      return;
+    }
+    const { footer, said, cards } = verdict(checked.code, parseCheck(checked.out));
+    // Where the person watched the seconds go by: the verdict stays there until the next prompt.
+    ctx.ui.setStatus("mutastic", footer);
+    told = said;
+    if (cards) {
       // Sent from agent_settled, the run starts once every settled handler has finished; queued
       // after the current one if the person already typed.
-      if (ctx.isIdle()) pi.sendUserMessage(answer.text);
-      else pi.sendUserMessage(answer.text, { deliverAs: "followUp" });
-    } else if (answer.kind !== "none") {
-      ctx.ui.notify(answer.text, answer.kind === "passed" ? "info" : "warning");
+      if (ctx.isIdle()) pi.sendUserMessage(cards);
+      else pi.sendUserMessage(cards, { deliverAs: "followUp" });
     }
   });
 
-  // A proposal doesn't hold the gate, so when the agent stops with some waiting, say where to decide them.
+  // A proposal doesn't hold the gate, so when the agent stops with some waiting, say where to decide them, on
+  // the gate's own line: Pi's TUI folds a status line into the one just before it, so two in a row would
+  // leave only the second. This runs once the gate's handler has said its word.
   pi.on("agent_settled", (event, ctx) => {
+    if (!ctx.hasUI || event.aborted) return;
     const waiting = proposals(join(ctx.cwd, ".mutastic", "proposals.yaml")).length;
-    if (ctx.hasUI && !event.aborted && waiting) ctx.ui.notify(`${waitingWord(waiting)} for you: /mutastic-review`, "info");
+    const line = [told?.text, waiting ? `${waitingWord(waiting)} for you: /mutastic-review` : undefined].filter(Boolean).join(" · ");
+    if (line) ctx.ui.notify(line, told?.type ?? "info");
+    told = undefined;
   });
 
   // /mutastic-backlog 10 | 30m [:module]: the backlog skill, with the budget as its arguments.

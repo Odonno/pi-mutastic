@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Once `gate check` is done, the footer keeps the verdict (`✓ mutastic gate: passed: …`, `✗` when it holds
+  the task, `⚠` when mutastic couldn't check, `–` when nothing is open) until the next prompt, instead of
+  going blank. In the transcript, the verdict and the waiting proposals share one line: a passed gate was a
+  dim line, and one the proposals' line replaced whenever any waited.
+
 ## 0.1.0 - 2026-12-31
 
 - First release: the mutastic gate (open on a prompt, check when the agent settles, cards sent back

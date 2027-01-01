@@ -9,7 +9,7 @@ three would change how the gate feels the most.
 - **Carry on in the same run.** Today the gate sends the cards back as a new user message once the
   agent has settled. `agent_before_settle` can append the cards as a custom entry and return
   `continue: true`, so the agent never looks done: no user-looking turn, no settle, and the footer's
-  "checking the lines you changed" is the only sign a gate ran. Unverified for a check that takes
+  "checking the lines you changed", then its verdict, are the only signs a gate ran. Unverified for a check that takes
   minutes; try it on a big crate first.
 - **Guardrails as blocks, not advice.** The skill says "never ignore a mutant yourself"; a
   `tool_call` handler could enforce it: block `mutastic ignore` without `--propose`, `--accept`,
@@ -34,7 +34,8 @@ three would change how the gate feels the most.
   when` as a themed Pi tool result, collapsed by default, with the text the model needs unchanged.
 - **Durable reports in the session.** `pi.appendEntry("mutastic-gate", …)` with a
   `registerEntryRenderer`: every check's outcome stays in the transcript, survives `/resume` and
-  `/tree`, and renders as a compact card. Today a toast is all that's left of a passed gate.
+  `/tree`, and renders as a compact card. Today the footer keeps the verdict until the next prompt, and the
+  transcript a dim line.
 - **Mutation score in a custom footer.** `setFooter` with the git branch and the last full run's
   score from `target/mutastic/mutation.json`.
 - **Data as data, for you too.** `registerMarkdownTransformer` to collapse the `<<mutastic-data>>`
