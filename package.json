@@ -1,6 +1,6 @@
 {
   "name": "pi-mutastic",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Mutation testing with mutastic for Pi: a gate that holds 'done' until the tests catch what the change does, the mutastic skill, and /mutastic-backlog.",
   "type": "module",
   "license": "Apache-2.0",

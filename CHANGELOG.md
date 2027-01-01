@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 - 2027-01-01
 
 - Once `gate check` is done, the footer keeps the verdict (`✓ mutastic gate: passed: …`, `✗` when it holds
   the task, `⚠` when mutastic couldn't check, `–` when nothing is open) until the next prompt, instead of
